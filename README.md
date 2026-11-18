@@ -21,7 +21,8 @@ Needs Docker Desktop and `make` (Git Bash on Windows works).
 
 Each lab is plain T-SQL under [database/sql-server-2025/labs](database/sql-server-2025/labs); the file name says
 which instance a step runs on (`-sql1-` / `-sql2-`), and `make lab` runs them in order. Read the comments at the top
-of each file first: they explain what to look for.
+of each file first: they explain what to look for. [docs/ADR.md](docs/ADR.md) has a decision record per lab
+(context, decision, consequences, proof) and tracks which labs are done.
 
 | Lab | What it proves | Worth saying in an interview |
 |---|---|---|
