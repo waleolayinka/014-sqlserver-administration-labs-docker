@@ -1,6 +1,9 @@
 # SQL Server labs in Docker - no cloud, no cost. Needs Docker Desktop and a .env (cp .env.example .env).
 #   make up | down | up22 | down22 | reset | status | sql [ON=sql1] | lab N=<1-7> | labs
 SHELL     := /bin/bash
+# Git Bash on Windows rewrites args that look like Unix paths (/labs/x.sql -> C:/Program Files/Git/labs/x.sql)
+# before docker exec sees them; container paths must pass through untouched. No effect on Linux/macOS.
+export MSYS_NO_PATHCONV := 1
 LAB_DIR   := database/sql-server-2025
 COMPOSE   := docker compose --env-file .env -f $(LAB_DIR)/docker-compose.yml
 COMPOSE22 := docker compose --env-file .env -f database/sql-server-2022/docker-compose.yml
