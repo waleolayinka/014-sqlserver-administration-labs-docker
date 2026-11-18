@@ -1,0 +1,58 @@
+# SQL Server 2025 lab: two Developer-edition instances on one network, sharing a backup volume.
+#   sql1  localhost:14331   the "primary": most labs run here
+#   sql2  localhost:14332   restore-elsewhere (TDE), and the second replica of the read-scale AG (lab 6)
+# SQL Agent is on (CDC needs it) and HADR is on (availability groups). The sa password comes from the repo's
+# git-ignored .env (MSSQL_SA_PASSWORD) - see .env.example. Run everything through the Makefile at the repo root.
+x-mssql: &mssql
+  image: mcr.microsoft.com/mssql/server:2025-latest
+  restart: unless-stopped
+  environment:
+    ACCEPT_EULA: "Y"
+    MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?set MSSQL_SA_PASSWORD in .env}
+    MSSQL_PID: Developer
+    MSSQL_AGENT_ENABLED: "true"
+    MSSQL_ENABLE_HADR: "1"
+  healthcheck:
+    test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q 'SELECT 1' -b -o /dev/null"]
+    interval: 10s
+    timeout: 5s
+    retries: 30
+    start_period: 20s
+
+services:
+  # A new named volume belongs to root; SQL Server runs as mssql (uid 10001). Hand it over once, then exit.
+  backup-volume-owner:
+    image: mcr.microsoft.com/mssql/server:2025-latest
+    user: "0"
+    entrypoint: ["chown", "10001:0", "/var/opt/mssql/backup"]
+    volumes:
+      - backups:/var/opt/mssql/backup
+    restart: "no"
+  sql1:
+    <<: *mssql
+    depends_on:
+      backup-volume-owner: { condition: service_completed_successfully }
+    container_name: sql1
+    hostname: sql1
+    ports: ["14331:1433"]
+    volumes:
+      - sql1_data:/var/opt/mssql
+      - backups:/var/opt/mssql/backup
+      - ./labs:/labs:ro
+  sql2:
+    <<: *mssql
+    depends_on:
+      backup-volume-owner: { condition: service_completed_successfully }
+    container_name: sql2
+    hostname: sql2
+    ports: ["14332:1433"]
+    volumes:
+      - sql2_data:/var/opt/mssql
+      - backups:/var/opt/mssql/backup
+      - ./labs:/labs:ro
+
+volumes:
+  sql1_data:
+  sql2_data:
+  backups:     # every instance sees /var/opt/mssql/backup: certificates and backups move between them here
+    name: mssql-lab-backups      # a fixed name, so the 2022 instance (lab 7) shares it too

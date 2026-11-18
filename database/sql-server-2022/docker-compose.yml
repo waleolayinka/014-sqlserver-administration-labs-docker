@@ -1,0 +1,40 @@
+# SQL Server 2022, for lab 7 only (upgrade 2022 -> 2025): one Developer-edition instance.
+#   sql2022  localhost:14330
+# The sa password comes from the repo's git-ignored .env (MSSQL_SA_PASSWORD). It shares the backup volume
+# mssql-lab-backups with the 2025 lab, so a backup taken here can be restored on sql1. Start it with: make up22
+services:
+  # A new named volume belongs to root; SQL Server runs as mssql (uid 10001). Hand it over once, then exit.
+  backup-volume-owner:
+    image: mcr.microsoft.com/mssql/server:2022-CU25-ubuntu-22.04
+    user: "0"
+    entrypoint: ["chown", "10001:0", "/var/opt/mssql/backup"]
+    volumes:
+      - backups:/var/opt/mssql/backup
+    restart: "no"
+  sql2022:
+    image: mcr.microsoft.com/mssql/server:2022-CU25-ubuntu-22.04   # pinned: the upgrade starts from a known build
+    container_name: sql2022
+    hostname: sql2022
+    restart: unless-stopped
+    depends_on:
+      backup-volume-owner: { condition: service_completed_successfully }
+    ports: ["14330:1433"]
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?set MSSQL_SA_PASSWORD in .env}
+      MSSQL_PID: Developer
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q 'SELECT 1' -b -o /dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+    volumes:
+      - sql2022_data:/var/opt/mssql
+      - backups:/var/opt/mssql/backup
+      - ../sql-server-2025/labs:/labs:ro
+
+volumes:
+  sql2022_data:
+  backups:
+    name: mssql-lab-backups      # the same volume as the 2025 lab's
