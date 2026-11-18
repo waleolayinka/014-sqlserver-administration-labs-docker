@@ -46,5 +46,39 @@ An editor's plain T-SQL checker underlines `$(RUN)` - that is expected.
 Tested on SQL Server 2025 RTM-CU11 (17.0.5065.9) and 2022 RTM-CU25 (16.0.4255.1), 2026-11-18: all seven labs pass,
 each twice in a row.
 
+## Where the files are
+
+Backups and certificates written by the labs go to `/var/opt/mssql/backup` inside the containers. That path is the
+Docker volume `mssql-lab-backups`, mounted in sql1, sql2 and sql2022, which is how a file written on one instance is
+read on another (lab 1's certificate, lab 7's backups).
+
+```
+SQL script:     /var/opt/mssql/backup/lab1-<run>-TDE_Cert.cer
+Docker volume:  mssql-lab-backups
+Docker VM:      /var/lib/docker/volumes/mssql-lab-backups/_data/
+Windows:        \\wsl.localhost\docker-desktop\mnt\docker-desktop-disk\data\docker\volumes\mssql-lab-backups\_data\
+```
+
+To look at them:
+
+```bash
+MSYS_NO_PATHCONV=1 docker exec sql1 ls -l /var/opt/mssql/backup/      # from inside a container
+ls -l //wsl.localhost/docker-desktop/mnt/docker-desktop-disk/data/docker/volumes/mssql-lab-backups/_data   # from Windows (Git Bash)
+MSYS_NO_PATHCONV=1 docker cp sql1:/var/opt/mssql/backup/<file> .       # copy one to the current folder
+```
+
+Or in Docker Desktop: **Volumes** > **mssql-lab-backups** > **Stored data**. Browse, but don't edit or delete files
+there; SQL Server owns them. `make reset` deletes the volume.
+
+Each instance's database files (`.mdf`, `.ldf`) are in its own volume, under `data/`: `sql-server-2025_sql1_data`,
+`sql-server-2025_sql2_data` and `sql-server-2022_sql2022_data`. Swap the volume name in the Windows path to browse
+them.
+
+On Windows, Git Bash rewrites arguments that look like Unix paths (`/var/opt/...` becomes
+`C:/Program Files/Git/var/opt/...`), so prefix `docker exec` and `docker cp` commands with `MSYS_NO_PATHCONV=1`. The
+Makefile already sets it.
+
+## SQL Server 2022
+
 `database/sql-server-2022/` runs the 2022 instance for lab 7; it shares the backup volume `mssql-lab-backups` with
 the 2025 instances and reads its password from the same `.env`.
